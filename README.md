@@ -54,6 +54,7 @@ python3 capability_scanner.py -v
 | `-m, --min-caps N` | Minimum capability count to display |
 | `-v, --verbose` | Show verbose output (command lines) |
 | `--pid N` | Scan specific PID only |
+| `-o, --output FORMAT` | Output format: `text` (default) or `json` |
 
 ## Output
 
@@ -74,6 +75,40 @@ File output shows the path and its capabilities:
 File: /usr/bin/ping
 -------------------
   Capabilities: cap_net_raw=ep
+```
+
+JSON output provides machine-readable results:
+
+```bash
+python3 capability_scanner.py -o json
+```
+
+Example JSON output structure:
+
+```json
+{
+  "processes": [
+    {
+      "pid": 1,
+      "name": "systemd",
+      "cmdline": "/sbin/init",
+      "capabilities": {
+        "effective": ["CAP_CHOWN", "CAP_DAC_OVERRIDE"],
+        "permitted": ["CAP_CHOWN", "CAP_SYS_ADMIN"],
+        "inheritable": [],
+        "bounding": ["CAP_CHOWN", "CAP_NET_ADMIN"]
+      },
+      "cap_count": 5
+    }
+  ],
+  "files": [],
+  "common_binaries": [
+    {
+      "path": "/usr/bin/ping",
+      "capabilities": ["cap_net_raw=ep"]
+    }
+  ]
+}
 ```
 
 ## Why I care about capabilities

@@ -3,6 +3,7 @@
 Linux Capability Scanner - Scans capabilities on processes and files
 """
 
+import json
 import os
 import sys
 import argparse
@@ -309,71 +310,86 @@ def main():
         type=int,
         help="Scan specific PID only"
     )
-    
+    parser.add_argument(
+        "-o", "--output",
+        type=str,
+        choices=["text", "json"],
+        default="text",
+        help="Output format (text or json)"
+    )
+
     args = parser.parse_args()
-    
+
     if not any([args.processes, args.files, args.directory, args.common, args.pid]):
         args.processes = True
         args.common = True
-    
+
+    results = {
+        "processes": [],
+        "files": [],
+        "common_binaries": []
+    }
+
     if args.processes or args.pid:
-        print("\n[PROCESS CAPABILITIES]")
-        print("=" * 50)
-        
         if args.pid:
-            procs = []
             caps = get_process_capabilities(args.pid)
             if any(caps.values()):
-                procs.append({
+                results["processes"].append({
                     "pid": args.pid,
                     "name": get_process_name(args.pid),
                     "cmdline": get_process_cmdline(args.pid),
                     "capabilities": caps,
                     "cap_count": sum(len(v) for v in caps.values())
                 })
-            if procs:
-                for proc in procs:
-                    print(format_process_output(proc, args.verbose))
-            else:
-                print(f"No capabilities found for PID {args.pid}")
         else:
-            procs = scan_processes(args.min_caps)
-            if procs:
-                for proc in procs:
+            results["processes"] = scan_processes(args.min_caps)
+
+    if args.files or args.directory:
+        if args.directory:
+            results["files"] = scan_directory_for_caps(args.directory, args.recursive)
+
+    if args.common:
+        results["common_binaries"] = scan_common_binary_paths()
+
+    if args.output == "json":
+        print(json.dumps(results, indent=2))
+    else:
+        if args.processes or args.pid:
+            print("\n[PROCESS CAPABILITIES]")
+            print("=" * 50)
+
+            if results["processes"]:
+                for proc in results["processes"]:
                     print(format_process_output(proc, args.verbose))
                     print()
+            elif args.pid:
+                print(f"No capabilities found for PID {args.pid}")
             else:
                 print("No processes with capabilities found")
-    
-    if args.files or args.directory:
-        print("\n[FILE CAPABILITIES]")
-        print("=" * 50)
-        
-        if args.directory:
-            files = scan_directory_for_caps(args.directory, args.recursive)
-        else:
-            files = []
-        
-        if files:
-            for file_info in files:
-                print(format_file_output(file_info))
-                print()
-        elif args.directory:
-            print(f"No files with capabilities found in {args.directory}")
-    
-    if args.common:
-        print("\n[COMMON BINARY PATHS]")
-        print("=" * 50)
-        
-        files = scan_common_binary_paths()
-        if files:
-            for file_info in files:
-                print(format_file_output(file_info))
-                print()
-        else:
-            print("No files with capabilities found in common paths")
-    
-    print("\n[SCAN COMPLETE]")
+
+        if args.files or args.directory:
+            print("\n[FILE CAPABILITIES]")
+            print("=" * 50)
+
+            if results["files"]:
+                for file_info in results["files"]:
+                    print(format_file_output(file_info))
+                    print()
+            elif args.directory:
+                print(f"No files with capabilities found in {args.directory}")
+
+        if args.common:
+            print("\n[COMMON BINARY PATHS]")
+            print("=" * 50)
+
+            if results["common_binaries"]:
+                for file_info in results["common_binaries"]:
+                    print(format_file_output(file_info))
+                    print()
+            else:
+                print("No files with capabilities found in common paths")
+
+        print("\n[SCAN COMPLETE]")
 
 
 if __name__ == "__main__":
